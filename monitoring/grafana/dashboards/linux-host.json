@@ -1,0 +1,20 @@
+{
+  "id": null,
+  "uid": "opspulse-linux-host",
+  "title": "OpsPulse Infrastructure — Linux host",
+  "tags": ["opspulse", "infrastructure", "linux"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    { "id": 1, "type": "timeseries", "title": "CPU utilization", "description": "Percentage derived from host CPU time counters.", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] }, "targets": [{ "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))", "legendFormat": "CPU used", "refId": "A" }] },
+    { "id": 2, "type": "timeseries", "title": "RAM utilization", "description": "Percentage based on available and total host memory.", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] }, "targets": [{ "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)", "legendFormat": "RAM used", "refId": "A" }] },
+    { "id": 3, "type": "timeseries", "title": "Disk usage by mount", "description": "Used capacity for host filesystems, excluding pseudo and read-only mounts.", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] }, "targets": [{ "expr": "100 * (1 - node_filesystem_avail_bytes{fstype!~\"tmpfs|overlay|squashfs|proc|sysfs\",mountpoint!~\"/run.*\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|proc|sysfs\",mountpoint!~\"/run.*\"})", "legendFormat": "{{mountpoint}}", "refId": "A" }] },
+    { "id": 4, "type": "stat", "title": "System uptime", "description": "Time since the Linux host last booted.", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "s", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } }, "overrides": [] }, "targets": [{ "expr": "time() - node_boot_time_seconds", "legendFormat": "Uptime", "refId": "A" }] },
+    { "id": 5, "type": "timeseries", "title": "Network traffic", "description": "Receive and transmit rates per host network device.", "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] }, "targets": [{ "expr": "rate(node_network_receive_bytes_total{device!=\"lo\"}[5m])", "legendFormat": "{{device}} receive", "refId": "A" }, { "expr": "rate(node_network_transmit_bytes_total{device!=\"lo\"}[5m])", "legendFormat": "{{device}} transmit", "refId": "B" }] }
+  ],
+  "annotations": { "list": [] },
+  "links": []
+}

@@ -1,0 +1,20 @@
+{
+  "id": null,
+  "uid": "opspulse-windows-host",
+  "title": "OpsPulse Infrastructure — Windows host",
+  "tags": ["opspulse", "infrastructure", "windows"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    { "id": 1, "type": "timeseries", "title": "CPU utilization", "description": "Percentage derived from real Windows CPU time counters.", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] }, "targets": [{ "expr": "100 * (1 - sum(rate(windows_cpu_time_seconds_total{mode=\"idle\"}[5m])) / sum(rate(windows_cpu_time_seconds_total[5m])))", "legendFormat": "CPU used", "refId": "A" }] },
+    { "id": 2, "type": "timeseries", "title": "RAM utilization", "description": "Physical memory used, calculated from total and available memory.", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] }, "targets": [{ "expr": "100 * (1 - windows_memory_available_bytes / windows_memory_physical_total_bytes)", "legendFormat": "RAM used", "refId": "A" }] },
+    { "id": 3, "type": "timeseries", "title": "Disk usage by volume", "description": "Used capacity for each Windows logical volume.", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] }, "targets": [{ "expr": "100 * (1 - windows_logical_disk_free_bytes / windows_logical_disk_size_bytes)", "legendFormat": "{{volume}}", "refId": "A" }] },
+    { "id": 4, "type": "stat", "title": "System uptime", "description": "Time since the Windows host last booted.", "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "s", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } }, "overrides": [] }, "targets": [{ "expr": "time() - windows_system_boot_time_timestamp", "legendFormat": "Uptime", "refId": "A" }] },
+    { "id": 5, "type": "timeseries", "title": "Network traffic", "description": "Receive and transmit rates by network interface.", "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 }, "datasource": { "type": "prometheus", "uid": "Prometheus" }, "fieldConfig": { "defaults": { "unit": "Bps" }, "overrides": [] }, "targets": [{ "expr": "rate(windows_net_bytes_received_total[5m])", "legendFormat": "{{nic}} receive", "refId": "A" }, { "expr": "rate(windows_net_bytes_sent_total[5m])", "legendFormat": "{{nic}} transmit", "refId": "B" }] }
+  ],
+  "annotations": { "list": [] },
+  "links": []
+}

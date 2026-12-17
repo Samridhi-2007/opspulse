@@ -1,0 +1,11 @@
+**/node_modules/
+**/.env
+**/.env.*
+!**/.env.example
+!monitoring/.env.windows.example
+!monitoring/.env.linux.example
+monitoring/.env.monitoring
+monitoring/.runtime/
+**/dist/
+backend/.mongodb-binaries/
+npm-debug.log*

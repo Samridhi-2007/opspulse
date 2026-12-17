@@ -1,0 +1,8 @@
+collectors:
+  enabled: cpu,memory,logical_disk,net,system
+
+web:
+  listen-address: ":9182"
+
+log:
+  level: warn
