@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://opspulse-9sm4.onrender.com/api/:path*"
+    }
+  ]
+}

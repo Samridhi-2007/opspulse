@@ -75,6 +75,8 @@ test('registration hashes passwords and ignores any self-assigned role', async (
   const sessionCookie = response.headers['set-cookie'].find((cookie) => cookie.startsWith('opspulse_session='));
   assert.match(sessionCookie, /HttpOnly/i);
   assert.match(sessionCookie, /SameSite=Strict/i);
+  assert.match(sessionCookie, /Max-Age=900/i);
+  assert.match(sessionCookie, /Path=\//i);
   await client.get('/api/auth/me').expect(200);
   await client.post('/api/auth/register').send({ email: 'x@example.test', password: 'short' }).expect(403);
   await client.post('/api/auth/register').set('X-CSRF-Token', csrf)
@@ -91,6 +93,9 @@ test('login accepts valid credentials and rejects invalid credentials', async ()
   const result = await client.post('/api/auth/login').set('X-CSRF-Token', csrf)
     .send({ email: 'viewer@example.test', password: 'a-safe-test-password-123' }).expect(200);
   assert.equal(result.body.data.role, 'Viewer');
+  const sessionCookie = result.headers['set-cookie'].find((cookie) => cookie.startsWith('opspulse_session='));
+  assert.match(sessionCookie, /HttpOnly/i);
+  await client.get('/api/auth/me').expect(200); // The cookie survives a fresh authenticated request.
 
   const badClient = request.agent(app);
   const badCsrf = await csrfFor(badClient);
@@ -110,8 +115,34 @@ test('logout invalidates a previously issued JWT', async () => {
   const client = request.agent(app);
   const { csrf, response } = await signUp(client);
   const oldSession = response.headers['set-cookie'].find((cookie) => cookie.startsWith('opspulse_session=')).split(';')[0];
-  await client.post('/api/auth/logout').set('X-CSRF-Token', csrf).expect(200);
+  const logout = await client.post('/api/auth/logout').set('X-CSRF-Token', csrf).expect(200);
+  const clearedCookie = logout.headers['set-cookie'].find((cookie) => cookie.startsWith('opspulse_session='));
+  assert.match(clearedCookie, /Expires=Thu, 01 Jan 1970/i);
+  assert.match(clearedCookie, /HttpOnly/i);
   await request(app).get('/api/auth/me').set('Cookie', oldSession).expect(401);
+});
+
+test('production cookies are secure and cross-site compatible', async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const csrfResponse = await request(app).get('/api/auth/csrf').expect(200);
+    const csrf = csrfResponse.body.csrfToken;
+    const result = await request(app).post('/api/auth/register')
+      .set('Cookie', `opspulse_csrf=${csrf}`).set('X-CSRF-Token', csrf)
+      .send({ email: 'production-cookie@example.test', password: 'a-safe-test-password-123' }).expect(201);
+    const sessionCookie = result.headers['set-cookie'].find((cookie) => cookie.startsWith('opspulse_session='));
+    const csrfCookie = csrfResponse.headers['set-cookie'].find((cookie) => cookie.startsWith('opspulse_csrf='));
+    assert.match(sessionCookie, /Secure/i);
+    assert.match(sessionCookie, /SameSite=None/i);
+    assert.match(sessionCookie, /HttpOnly/i);
+    assert.match(csrfCookie, /Secure/i);
+    assert.match(csrfCookie, /SameSite=None/i);
+    const sessionValue = sessionCookie.split(';')[0];
+    await request(app).get('/api/auth/me').set('Cookie', sessionValue).expect(200);
+  } finally {
+    process.env.NODE_ENV = previousNodeEnv;
+  }
 });
 
 test('Admin bootstrap is secret-gated and one-time', async () => {

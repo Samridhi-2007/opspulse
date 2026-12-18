@@ -26,11 +26,11 @@ Website/API checks and infrastructure metrics are separate data sources: the fir
 4. Copy `frontend/.env.example` to `frontend/.env`, adjust the API URL and host label if needed, then run `npm run dev` from `frontend`.
 5. Create the initial administrator once using the bootstrap API (see Authentication below). Public sign-up always creates a Viewer account.
 
-For deployment, use HTTPS, set `NODE_ENV=production`, use strong random secrets, set explicit CORS origins, and use a dedicated MongoDB database with backups. The session cookie is marked `Secure` in production. Do not expose development servers.
+For deployment, use HTTPS, set `NODE_ENV=production`, use strong random secrets, set explicit CORS origins, and use a dedicated MongoDB database with backups. The Vercel frontend uses `frontend/vercel.json` to proxy `/api/*` to the Render API so the browser sees authentication cookies as first-party. Keep the deployed frontend on this same-origin API path; a direct browser call to the separate `onrender.com` host can be blocked by third-party-cookie restrictions even with `SameSite=None; Secure`.
 
 ## Authentication and roles
 
-The browser uses an HTTP-only `opspulse_session` cookie. JWTs are signed with HS256, expire after 15 minutes, and are checked against the user's token version on each request. Logout increments that version to invalidate issued tokens. There is no refresh token; users sign in again when a session expires. State-changing requests require the `opspulse_csrf` cookie value in the `X-CSRF-Token` header. Cookies use `SameSite=Strict`; production session cookies also use `Secure`.
+The browser uses an HTTP-only `opspulse_session` cookie. JWTs are signed with HS256, expire after 15 minutes, and are checked against the user's token version on each request. Logout increments that version to invalidate issued tokens and clears the cookie. There is no refresh token; users sign in again when a session expires. State-changing requests require the `opspulse_csrf` cookie value in the `X-CSRF-Token` header. Local cookies use `SameSite=Strict`; production cookies use `SameSite=None; Secure` through the same-origin Vercel proxy.
 
 | Role | Access |
 | --- | --- |
