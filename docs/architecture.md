@@ -28,7 +28,7 @@ The application API is responsible for website/API availability and incident sta
 4. Every state-changing request validates the CSRF cookie/header pair. Cookies use `SameSite=Strict`; the session cookie is secure-only when `NODE_ENV=production`. CORS allows only configured origins and credentials.
 5. `POST /api/auth/logout` increments the account token version and clears the session cookie, invalidating all JWTs for that account. There is no refresh token.
 
-Public registration always assigns `Viewer`. Admin authorization is applied server-side to service create/update/delete, manual checks, and incident acknowledgement. Viewers can read dashboard, service, history, and incident data. Hiding buttons in React is only a usability aid; Express role middleware is the enforcement point.
+Public registration always assigns `Viewer`. Any authenticated user can create a service. Admin authorization is applied server-side to service update/delete, manual checks, and incident acknowledgement. Viewers can read dashboard, service, history, and incident data. Hiding buttons in React is only a usability aid; Express role middleware is the enforcement point.
 
 The initial Admin is created through `POST /api/auth/bootstrap-admin` only when `ADMIN_BOOTSTRAP_SECRET` is configured. The request requires CSRF plus `X-Admin-Bootstrap-Secret`. A unique MongoDB bootstrap latch permits one attempt; if it is claimed and user creation then fails, it fails closed and requires operator review of `bootstrapstates`. Remove the secret from the runtime environment after setup.
 

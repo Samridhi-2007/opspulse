@@ -129,7 +129,7 @@ test('Admin bootstrap is secret-gated and one-time', async () => {
     .send({ email: 'second-admin@example.test', password: 'a-safe-admin-password-123' }).expect(409);
 });
 
-test('Viewers can read monitoring data but cannot perform Admin actions', async () => {
+test('Viewers can read monitoring data and create services, but cannot perform Admin actions', async () => {
   const client = request.agent(app);
   const { csrf } = await signUp(client);
   const service = await Service.create({ name: 'Test service', url: 'https://example.test' });
@@ -137,7 +137,9 @@ test('Viewers can read monitoring data but cannot perform Admin actions', async 
   await client.get('/api/dashboard').expect(200);
   await client.get('/api/services').expect(200);
   await client.get('/api/incidents').expect(200);
-  await client.post('/api/services').set('X-CSRF-Token', csrf).send({}).expect(403);
+  // Creation is open to any signed-in user; this invalid payload passes role authorization
+  // and is rejected by normal service validation instead.
+  await client.post('/api/services').set('X-CSRF-Token', csrf).send({}).expect(400);
   await client.post(`/api/services/${service.id}/check`).set('X-CSRF-Token', csrf).expect(403);
   await client.patch(`/api/incidents/${incident.id}/acknowledge`).set('X-CSRF-Token', csrf).expect(403);
 });

@@ -8,7 +8,20 @@ const navItems = [
   { label: 'Incidents', icon: '△', href: '#incidents' },
   { label: 'Infrastructure', icon: '▤', href: '#infrastructure' },
   { label: 'Monitoring History', icon: '◷', href: '#history' },
+  { label: 'How to use', icon: '?', href: '#guide' },
 ]
+const pageDetails = {
+  overview: ['Overview', 'Infrastructure Overview', 'A quick view of service availability and host monitoring.'],
+  services: ['Monitored Services', 'Monitored services', 'Add endpoints, run checks, and inspect service status.'],
+  incidents: ['Incidents', 'Incident management', 'Review outages and acknowledgements for monitored services.'],
+  infrastructure: ['Infrastructure', 'Host infrastructure', 'CPU, memory, disk, uptime, and network metrics for the backend host.'],
+  history: ['Monitoring History', 'Monitoring history', 'Review recent checks for a selected service.'],
+  guide: ['How to use', 'Getting started with OpsPulse', 'A short guide to adding services and reading monitoring results.'],
+}
+const readPage = () => {
+  const page = window.location.hash.replace('#', '')
+  return Object.hasOwn(pageDetails, page) ? page : 'overview'
+}
 const formatTime = (date) => date ? new Date(date).toLocaleString() : 'Never checked'
 const relativeTime = (date) => {
   if (!date) return 'Unknown time'
@@ -56,6 +69,7 @@ function AuthScreen({ onAuthenticated, initialError }) {
 }
 
 function App() {
+  const [page, setPage] = useState(readPage)
   const [currentUser, setCurrentUser] = useState(null)
   const [authReady, setAuthReady] = useState(false)
   const [authError, setAuthError] = useState('')
@@ -71,6 +85,19 @@ function App() {
   const [checking, setChecking] = useState('')
   const [historyService, setHistoryService] = useState(null)
   const [history, setHistory] = useState([])
+
+  useEffect(() => {
+    const syncPage = () => {
+      setPage(readPage())
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    window.addEventListener('hashchange', syncPage)
+    window.addEventListener('popstate', syncPage)
+    return () => {
+      window.removeEventListener('hashchange', syncPage)
+      window.removeEventListener('popstate', syncPage)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -133,6 +160,7 @@ function App() {
 
   const loadHistory = async (service) => {
     setHistoryService(service)
+    if (page !== 'history') window.location.hash = 'history'
     try { const response = await getChecks(service._id); setHistory(response.data); setError('') }
     catch (requestError) { setError(apiError(requestError)); setHistory([]) }
   }
@@ -156,23 +184,29 @@ function App() {
   const stats = dashboard.stats || {}
   const services = dashboard.services || []
   const closeForm = () => { setShowForm(false); setFormService(null) }
+  const openServiceForm = (service = null) => {
+    setFormService(service)
+    setShowForm(true)
+    if (page !== 'services') window.location.hash = 'services'
+  }
+  const [breadcrumb, pageTitle, pageDescription] = pageDetails[page]
 
   return <div className="app-shell">
     <aside className="sidebar">
       <a className="brand" href="#overview" aria-label="OpsPulse overview"><span className="brand-icon" aria-hidden="true"><span>⌁</span></span><span className="brand-name">Ops<span>Pulse</span></span></a>
       <div className="workspace-switcher"><span className="workspace-avatar">O</span><span className="workspace-copy"><strong>OpsPulse workspace</strong><small>HTTP monitoring</small></span><span className="switcher-chevron">⌄</span></div>
-      <p className="nav-caption">WORKSPACE</p><nav className="primary-nav" aria-label="Main navigation">{navItems.map((item, index) => <a key={item.label} className={`nav-link${index === 0 ? ' active' : ''}`} href={item.href}><span className="nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>{index === 1 && <span className="nav-count">{services.length}</span>}{index === 2 && <span className="nav-count">{incidents.filter((incident) => incident.status !== 'RESOLVED').length}</span>}</a>)}</nav>
+      <p className="nav-caption">WORKSPACE</p><nav className="primary-nav" aria-label="Main navigation">{navItems.map((item) => <a key={item.label} className={`nav-link${page === item.href.slice(1) ? ' active' : ''}`} aria-current={page === item.href.slice(1) ? 'page' : undefined} href={item.href}><span className="nav-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span>{item.href === '#services' && <span className="nav-count">{services.length}</span>}{item.href === '#incidents' && <span className="nav-count">{incidents.filter((incident) => incident.status !== 'RESOLVED').length}</span>}</a>)}</nav>
       <div className="sidebar-bottom"><div className="profile-card"><span className="profile-avatar">{currentUser.email.slice(0, 1).toUpperCase()}</span><span className="profile-copy"><strong>{currentUser.email}</strong><small>{currentUser.role}</small></span><button className="signout-button" type="button" onClick={signOut}>Sign out</button></div></div>
     </aside>
 
     <main className="main-content" id="overview">
-      <header className="topbar"><div className="page-heading"><div className="breadcrumb"><span>Workspace</span><span className="crumb-divider">/</span><span>Overview</span></div><h1>Infrastructure Overview</h1><p>Monitor your HTTP services and track their availability.</p></div><div className="topbar-actions"><div className="demo-badge live-badge"><span className="demo-dot" /><span><strong>{currentUser.role} session</strong><small>Live API data</small></span></div>{currentUser.role === 'Admin' && <button className="primary-button" type="button" onClick={() => { setFormService(null); setShowForm(true) }}>+ Add service</button>}<button className="secondary-button top-signout" type="button" onClick={signOut}>Sign out</button></div></header>
+      <header className="topbar"><div className="page-heading"><div className="breadcrumb"><span>Workspace</span><span className="crumb-divider">/</span><span>{breadcrumb}</span></div><h1>{pageTitle}</h1><p>{pageDescription}</p></div><div className="topbar-actions"><div className="demo-badge live-badge"><span className="demo-dot" /><span><strong>{currentUser.role} session</strong><small>Live API data</small></span></div>{currentUser.role === 'Admin' && page !== 'guide' && <button className="primary-button" type="button" onClick={() => openServiceForm()}>+ Add service</button>}<button className="secondary-button top-signout" type="button" onClick={signOut}>Sign out</button></div></header>
 
       {error && <div className="api-alert" role="alert"><span>{error}</span><button type="button" onClick={() => refresh()}>Retry</button></div>}
       {notice && <div className="success-alert" role="status"><span>{notice}</span><button type="button" aria-label="Dismiss" onClick={() => setNotice('')}>×</button></div>}
-      {showForm && <section className="panel form-panel"><div className="panel-header"><div><h2>{formService ? 'Edit service' : 'Register a service'}</h2><p>Only public HTTP/HTTPS endpoints can be monitored.</p></div></div><ServiceForm key={formService?._id || 'new'} service={formService} onSave={saveService} onCancel={closeForm} busy={busy} /></section>}
+      {page === 'services' && showForm && <section className="panel form-panel"><div className="panel-header"><div><h2>{formService ? 'Edit service' : 'Register a service'}</h2><p>Only public HTTP/HTTPS endpoints can be monitored.</p></div></div><ServiceForm key={formService?._id || 'new'} service={formService} onSave={saveService} onCancel={closeForm} busy={busy} /></section>}
 
-      <section className="overview-section" aria-label="Service overview"><div className="section-title-row"><div><h2>At a glance</h2><p>Your current service availability</p></div><span className="updated-label">{loading ? 'Loading…' : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : 'Not available'}</span></div>
+      <section className={`overview-section${page === 'overview' ? '' : ' page-hidden'}`} aria-label="Service overview"><div className="section-title-row"><div><h2>At a glance</h2><p>Your current service availability</p></div><span className="updated-label">{loading ? 'Loading…' : lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString()}` : 'Not available'}</span></div>
         <div className="metric-grid">
           <article className="metric-card"><div className="metric-top"><span>Total Services</span><span className="metric-icon metric-icon--blue">◈</span></div><div className="metric-value">{loading ? '—' : stats.totalServices ?? 0}</div><div className="metric-foot">Registered endpoints</div></article>
           <article className="metric-card"><div className="metric-top"><span>Operational Services</span><span className="metric-icon metric-icon--green">✓</span></div><div className="metric-value">{loading ? '—' : stats.upServices ?? 0} <span className="metric-context">of {stats.totalServices ?? 0} services</span></div><div className="metric-foot"><span className="metric-status-dot status-up" />Currently reporting UP</div></article>
@@ -181,28 +215,42 @@ function App() {
         </div>
       </section>
 
-      <section className="panel infrastructure-card" id="infrastructure" aria-label="Host infrastructure monitoring">
-        <div className="infrastructure-copy"><span className="infrastructure-icon">▤</span><div><p className="infrastructure-eyebrow">HOST INFRASTRUCTURE</p><h2>Infrastructure monitoring</h2><p>These live CPU, memory, disk, uptime, and network metrics represent {import.meta.env.VITE_INFRASTRUCTURE_HOST_LABEL || 'the machine running the OpsPulse backend'}. They are collected by {import.meta.env.VITE_INFRASTRUCTURE_EXPORTER || 'the configured host exporter'} and stored in Prometheus.</p><small>Separate from HTTP service availability checks and incident history above.</small></div></div>
+      <section className={`panel getting-started-card${page === 'overview' ? '' : ' page-hidden'}`}><div><p className="infrastructure-eyebrow">QUICK START</p><h2>Start with an HTTP service</h2><p>Add a public health-check URL, then use the service list to check status, response time, incidents, and history.</p></div><div className="quick-link-actions"><a className="primary-button" href="#services">Go to services <span>→</span></a><a className="secondary-button" href="#guide">How to use OpsPulse</a></div></section>
+
+      <section className={`panel infrastructure-card${page === 'infrastructure' ? '' : ' page-hidden'}`} id="infrastructure" aria-label="Host infrastructure monitoring">
+        <div className="infrastructure-copy"><span className="infrastructure-icon">▤</span><div><p className="infrastructure-eyebrow">HOST INFRASTRUCTURE</p><h2>Infrastructure monitoring</h2><p>Grafana shows CPU, memory, disk, uptime, and network metrics for {import.meta.env.VITE_INFRASTRUCTURE_HOST_LABEL || 'the machine running the OpsPulse backend'} when the monitoring stack is running. Metrics are collected by {import.meta.env.VITE_INFRASTRUCTURE_EXPORTER || 'the configured host exporter'} and stored in Prometheus.</p><small>Separate from HTTP service availability checks and incident history. Start the exporter and local monitoring stack before opening Grafana.</small></div></div>
         <a className="primary-button infrastructure-link" href={import.meta.env.VITE_INFRASTRUCTURE_GRAFANA_URL || 'http://localhost:3000/d/opspulse-windows-host/windows-host'} target="_blank" rel="noopener noreferrer">Open Grafana dashboard <span aria-hidden="true">↗</span></a>
       </section>
 
-      <div className="dashboard-grid">
-        <section className="panel services-panel" id="services"><div className="panel-header"><div><div className="panel-title-line"><h2>Monitored services</h2><span className="count-pill">{services.length}</span></div><p>Health and availability across your endpoints</p></div>{currentUser.role === 'Admin' && <button className="text-button" type="button" onClick={() => { setFormService(null); setShowForm(true) }}>Add service <span>→</span></button>}</div>
-          {loading ? <div className="empty-state">Loading services…</div> : services.length === 0 ? <div className="empty-state">No services registered yet. Add an endpoint to start monitoring.</div> : <div className="service-table-wrap"><table className="service-table"><thead><tr><th>Service</th><th>Status</th><th>Response time</th><th>Last checked</th><th>Actions</th></tr></thead><tbody>{services.map((service) => <tr key={service._id}><td><div className="service-name-cell"><span className={`service-avatar service-avatar--${service.currentStatus?.toLowerCase() || 'unknown'}`}>{service.name?.slice(0, 1)}</span><span className="service-copy"><strong>{service.name}</strong><small title={service.url}>{service.url}</small></span></div></td><td><span className={`status-pill status-pill--${service.currentStatus?.toLowerCase() || 'unknown'}`}><i />{service.currentStatus || 'UNKNOWN'}</span>{!service.isActive && <span className="inactive-label">PAUSED</span>}</td><td><span className={service.lastResponseTimeMs == null ? 'muted-value' : 'response-value'}>{service.lastResponseTimeMs == null ? '—' : `${service.lastResponseTimeMs} ms`}</span></td><td title={formatTime(service.lastCheckedAt)}><span className="checked-value">{relativeTime(service.lastCheckedAt)}</span></td><td><div className="row-actions">{currentUser.role === 'Admin' && <button className="mini-action" type="button" disabled={checking === service._id} onClick={() => runCheck(service)}>{checking === service._id ? 'Checking…' : 'Check now'}</button>}<button className="mini-action" type="button" onClick={() => loadHistory(service)}>History</button>{currentUser.role === 'Admin' && <><button className="row-menu" type="button" aria-label={`Edit ${service.name}`} onClick={() => { setFormService(service); setShowForm(true) }}>Edit</button><button className="row-menu danger-text" type="button" aria-label={`Delete ${service.name}`} onClick={() => removeService(service)}>Delete</button></>}</div></td></tr>)}</tbody></table></div>}
+      <div className={`dashboard-grid dashboard-grid--single${page === 'services' || page === 'incidents' ? '' : ' page-hidden'}`}>
+        <section className={`panel services-panel${page === 'services' ? '' : ' page-hidden'}`} id="services"><div className="panel-header"><div><div className="panel-title-line"><h2>Monitored services</h2><span className="count-pill">{services.length}</span></div><p>Health and availability across your endpoints</p></div><button className="text-button" type="button" onClick={() => openServiceForm()} aria-label="Add service" title="Add a monitored HTTP/HTTPS endpoint">Add service <span aria-hidden="true">→</span></button></div>
+          {loading ? <div className="empty-state">Loading services…</div> : services.length === 0 ? <div className="empty-state">No services registered yet. Select “Add service” to start monitoring a public HTTP/HTTPS endpoint.</div> : <div className="service-table-wrap"><table className="service-table"><thead><tr><th>Service</th><th>Status</th><th>Response time</th><th>Last checked</th><th>Actions</th></tr></thead><tbody>{services.map((service) => <tr key={service._id}><td><div className="service-name-cell"><span className={`service-avatar service-avatar--${service.currentStatus?.toLowerCase() || 'unknown'}`}>{service.name?.slice(0, 1)}</span><span className="service-copy"><strong>{service.name}</strong><small title={service.url}>{service.url}</small></span></div></td><td><span className={`status-pill status-pill--${service.currentStatus?.toLowerCase() || 'unknown'}`}><i />{service.currentStatus || 'UNKNOWN'}</span>{!service.isActive && <span className="inactive-label">PAUSED</span>}</td><td><span className={service.lastResponseTimeMs == null ? 'muted-value' : 'response-value'}>{service.lastResponseTimeMs == null ? '—' : `${service.lastResponseTimeMs} ms`}</span></td><td title={formatTime(service.lastCheckedAt)}><span className="checked-value">{relativeTime(service.lastCheckedAt)}</span></td><td><div className="row-actions">{currentUser.role === 'Admin' && <button className="mini-action" type="button" disabled={checking === service._id} onClick={() => runCheck(service)}>{checking === service._id ? 'Checking…' : 'Check now'}</button>}<button className="mini-action" type="button" onClick={() => loadHistory(service)}>History</button>{currentUser.role === 'Admin' && <><button className="row-menu" type="button" aria-label={`Edit ${service.name}`} onClick={() => openServiceForm(service)}>Edit</button><button className="row-menu danger-text" type="button" aria-label={`Delete ${service.name}`} onClick={() => removeService(service)}>Delete</button></>}</div></td></tr>)}</tbody></table></div>}
           <div className="table-footer"><span><span className="sample-indicator" />Live monitoring data</span><a href="#history">Monitoring history <span>→</span></a></div>
         </section>
 
-        <section className="panel incidents-panel" id="incidents"><div className="panel-header"><div><div className="panel-title-line"><h2>Recent incidents</h2><span className="count-pill count-pill--alert">{incidents.filter((item) => item.status !== 'RESOLVED').length}</span></div><p>Latest endpoint availability events</p></div></div>
+        <section className={`panel incidents-panel${page === 'incidents' ? '' : ' page-hidden'}`} id="incidents"><div className="panel-header"><div><div className="panel-title-line"><h2>Incidents</h2><span className="count-pill count-pill--alert">{incidents.filter((item) => item.status !== 'RESOLVED').length}</span></div><p>Outages are recorded automatically; incidents resolve when checks recover.</p></div></div>
           {incidents.length === 0 ? <div className="empty-state">No incidents recorded.</div> : <div className="incident-list">{incidents.slice(0, 8).map((incident) => { const status = incident.status?.toLowerCase() || 'open'; const tone = status === 'resolved' ? 'resolved' : status === 'acknowledged' ? 'warning' : 'critical'; return <article className="incident-item" key={incident._id}><span className={`incident-mark incident-mark--${tone}`}>{status === 'resolved' ? '✓' : '!'}</span><div className="incident-content"><div className="incident-title-row"><h3>{incident.latestError || 'Endpoint unavailable'}</h3><span className={`severity-label severity-label--${tone}`}>{incident.status}</span></div><p className="incident-service">{incident.serviceId?.name || 'Deleted service'}</p><div className="incident-meta"><span>{relativeTime(incident.startedAt)}</span>{incident.status === 'OPEN' && currentUser.role === 'Admin' ? <button className="mini-action" type="button" onClick={() => acknowledge(incident)}>Acknowledge</button> : <span className="incident-state">{incident.status === 'RESOLVED' ? formatTime(incident.resolvedAt) : incident.status === 'OPEN' ? 'Open' : 'Acknowledged'}</span>}</div></div></article>})}</div>}
           <div className="incident-footer"><span>Database incident history</span><a href="#incidents">Incident history <span>→</span></a></div>
         </section>
       </div>
 
-      <section className="panel history-panel" id="history"><div className="panel-header"><div><h2>Monitoring history</h2><p>{historyService ? `Recent checks for ${historyService.name}` : 'Select a service in the table to inspect its latest checks'}</p></div>{historyService && <button className="text-button" type="button" onClick={() => { setHistoryService(null); setHistory([]) }}>Close</button>}</div>
+      <section className={`panel history-panel${page === 'history' ? '' : ' page-hidden'}`} id="history"><div className="panel-header"><div><h2>Monitoring history</h2><p>{historyService ? `Recent checks for ${historyService.name}` : 'Choose History beside a service to see its recent checks.'}</p></div>{historyService && <button className="text-button" type="button" onClick={() => { setHistoryService(null); setHistory([]) }}>Close</button>}</div>
         {historyService ? history.length === 0 ? <div className="empty-state">No checks recorded for this service yet.</div> : <div className="history-list">{history.map((check) => <div className="history-row" key={check._id}><span className={`status-pill status-pill--${check.status.toLowerCase()}`}><i />{check.status}</span><span>HTTP {check.httpStatus ?? '—'}</span><span>{check.responseTimeMs == null ? '—' : `${check.responseTimeMs} ms`}</span><time title={formatTime(check.checkedAt)}>{formatTime(check.checkedAt)}</time><span className="history-error">{check.error || '—'}</span></div>)}</div> : <div className="activity-list">{(dashboard.recentChecks || []).length === 0 ? <div className="empty-state">No monitoring activity recorded yet.</div> : dashboard.recentChecks.slice(0, 8).map((check) => <div className="activity-item" key={check._id}><span className={`activity-dot activity-dot--${check.status.toLowerCase()}`} /><span><strong>{check.serviceId?.name || 'Service'}</strong> check returned <b>{check.status}</b>{check.httpStatus ? ` (HTTP ${check.httpStatus})` : ''}</span><small>{relativeTime(check.checkedAt)}{check.responseTimeMs != null ? ` · ${check.responseTimeMs} ms` : ''}</small></div>)}</div>}
       </section>
 
-      <footer className="page-footer"><span>OpsPulse <span className="footer-separator">·</span> HTTP availability monitoring</span><span>Refreshes every 15 seconds <span className="footer-separator">·</span> No infrastructure metrics</span></footer>
+      <section className={`guide-page${page === 'guide' ? '' : ' page-hidden'}`} id="guide">
+        <div className="guide-intro"><p className="infrastructure-eyebrow">OPS PULSE GUIDE</p><h2>Monitor a service in a few steps</h2><p>OpsPulse checks configured public HTTP/HTTPS URLs and records availability, response time, incidents, and check history.</p></div>
+        <div className="guide-step-grid">
+          <article className="panel guide-step"><span>01</span><h3>Add a service</h3><p>Any signed-in user can open <strong>Monitored Services</strong>, select <strong>Add service</strong>, and enter a name and public health URL. Choose an interval and timeout, then save.</p><a href="#services">Open services <span>→</span></a></article>
+          <article className="panel guide-step"><span>02</span><h3>Check availability</h3><p>Active services are checked on their schedule. Admins can also select <strong>Check now</strong>. A successful 2xx response is UP; other responses or connection failures are DOWN.</p><a href="#services">View service status <span>→</span></a></article>
+          <article className="panel guide-step"><span>03</span><h3>Review incidents</h3><p>OpsPulse opens an incident when a service goes DOWN and resolves it after a successful check. Admins can acknowledge open incidents; Viewers can read them.</p><a href="#incidents">Open incidents <span>→</span></a></article>
+          <article className="panel guide-step"><span>04</span><h3>Inspect check history</h3><p>On the service page, choose <strong>History</strong> beside an endpoint to see status, HTTP code, response time, timestamp, and error details.</p><a href="#history">Open history <span>→</span></a></article>
+          <article className="panel guide-step"><span>05</span><h3>View host monitoring</h3><p>Infrastructure monitoring reports the machine running the backend. It is separate from URL availability. Use the Infrastructure page to open the Grafana dashboard.</p><a href="#infrastructure">Open infrastructure <span>→</span></a></article>
+        </div>
+        <p className="guide-role-note">Viewers can browse monitoring data and add services. Admins can also edit/delete services, run manual checks, and acknowledge incidents.</p>
+      </section>
+
+      <footer className="page-footer"><span>OpsPulse <span className="footer-separator">·</span> HTTP availability and host infrastructure</span><a href="#guide">How to use OpsPulse <span>→</span></a></footer>
     </main>
   </div>
 }

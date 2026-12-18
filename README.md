@@ -34,8 +34,8 @@ The browser uses an HTTP-only `opspulse_session` cookie. JWTs are signed with HS
 
 | Role | Access |
 | --- | --- |
-| Viewer | Read dashboard, services, check history, and incidents. |
-| Admin | Viewer access plus create/update/delete services, trigger a manual check, and acknowledge incidents. |
+| Viewer | Read dashboard, services, check history, and incidents; create services. |
+| Admin | Viewer access plus update/delete services, trigger a manual check, and acknowledge incidents. |
 
 Registration accepts email and a password of at least 12 characters and at most 72 UTF-8 bytes, hashes it with bcrypt, and ignores any requested role. Admin bootstrap is only open when `ADMIN_BOOTSTRAP_SECRET` is configured, only works once, and is permanently closed after its database latch is claimed. Keep the secret private and remove it from the runtime environment after bootstrap. If bootstrap is interrupted after the latch is claimed, inspect the `bootstrapstates` collection before attempting recovery.
 
@@ -75,7 +75,7 @@ All application endpoints use the `/api` prefix. Except `GET /health` and `GET /
 | `GET /services`, `GET /services/:id` | Signed in | Read service information. |
 | `GET /services/:id/checks?limit=50` | Signed in | Read a service's check history (maximum 200). |
 | `POST /services/:id/check` | Admin | Trigger a manual HTTP check. Scheduled checks do not use this route. |
-| `POST /services` | Admin | Create a monitored service. |
+| `POST /services` | Authenticated user (Viewer or Admin) | Create a monitored service. |
 | `PATCH /services/:id` | Admin | Update a monitored service. |
 | `DELETE /services/:id` | Admin | Delete service and its check/incident history. |
 | `GET /incidents?status=OPEN` | Signed in | Read incidents; optional status is `OPEN`, `ACKNOWLEDGED`, or `RESOLVED`. |

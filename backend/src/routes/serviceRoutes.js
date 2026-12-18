@@ -15,7 +15,7 @@ router.get('/', getServices);
 router.post('/:id/check', requireRole('Admin'), checkService);
 router.get('/:id/checks', getChecks);
 router.get('/:id', getServiceById);
-router.post('/', requireRole('Admin'), createService);
+router.post('/', createService);
 router.patch('/:id', requireRole('Admin'), updateService);
 router.delete('/:id', requireRole('Admin'), deleteService);
 
