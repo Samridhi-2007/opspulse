@@ -14,7 +14,7 @@ const pageDetails = {
   overview: ['Overview', 'Infrastructure Overview', 'A quick view of service availability and host monitoring.'],
   services: ['Monitored Services', 'Monitored services', 'Add endpoints, run checks, and inspect service status.'],
   incidents: ['Incidents', 'Incident management', 'Review outages and acknowledgements for monitored services.'],
-  infrastructure: ['Infrastructure', 'Host infrastructure', 'CPU, memory, disk, uptime, and network metrics for the backend host.'],
+  infrastructure: ['Infrastructure', 'Infrastructure metrics', 'API process metrics and host metrics when an exporter is configured.'],
   history: ['Monitoring History', 'Monitoring history', 'Review recent checks for a selected service.'],
   guide: ['How to use', 'Getting started with OpsPulse', 'A short guide to adding services and reading monitoring results.'],
 }
@@ -22,6 +22,17 @@ const readPage = () => {
   const page = window.location.hash.replace('#', '')
   return Object.hasOwn(pageDetails, page) ? page : 'overview'
 }
+const configuredGrafanaUrl = import.meta.env.VITE_INFRASTRUCTURE_GRAFANA_URL || ''
+const grafanaDashboardUrl = (() => {
+  try {
+    const url = new URL(configuredGrafanaUrl)
+    const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname.toLowerCase())
+    if (!['http:', 'https:'].includes(url.protocol) || (import.meta.env.PROD && (url.protocol !== 'https:' || localHost))) return ''
+    return url.href
+  } catch {
+    return ''
+  }
+})()
 const formatTime = (date) => date ? new Date(date).toLocaleString() : 'Never checked'
 const relativeTime = (date) => {
   if (!date) return 'Unknown time'
@@ -217,9 +228,9 @@ function App() {
 
       <section className={`panel getting-started-card${page === 'overview' ? '' : ' page-hidden'}`}><div><p className="infrastructure-eyebrow">QUICK START</p><h2>Start with an HTTP service</h2><p>Add a public health-check URL, then use the service list to check status, response time, incidents, and history.</p></div><div className="quick-link-actions"><a className="primary-button" href="#services">Go to services <span>→</span></a><a className="secondary-button" href="#guide">How to use OpsPulse</a></div></section>
 
-      <section className={`panel infrastructure-card${page === 'infrastructure' ? '' : ' page-hidden'}`} id="infrastructure" aria-label="Host infrastructure monitoring">
-        <div className="infrastructure-copy"><span className="infrastructure-icon">▤</span><div><p className="infrastructure-eyebrow">HOST INFRASTRUCTURE</p><h2>Infrastructure monitoring</h2><p>Grafana shows CPU, memory, disk, uptime, and network metrics for {import.meta.env.VITE_INFRASTRUCTURE_HOST_LABEL || 'the machine running the OpsPulse backend'} when the monitoring stack is running. Metrics are collected by {import.meta.env.VITE_INFRASTRUCTURE_EXPORTER || 'the configured host exporter'} and stored in Prometheus.</p><small>Separate from HTTP service availability checks and incident history. Start the exporter and local monitoring stack before opening Grafana.</small></div></div>
-        <a className="primary-button infrastructure-link" href={import.meta.env.VITE_INFRASTRUCTURE_GRAFANA_URL || 'http://localhost:3000/d/opspulse-windows-host/windows-host'} target="_blank" rel="noopener noreferrer">Open Grafana dashboard <span aria-hidden="true">↗</span></a>
+      <section className={`panel infrastructure-card${page === 'infrastructure' ? '' : ' page-hidden'}`} id="infrastructure" aria-label="Infrastructure monitoring">
+        <div className="infrastructure-copy"><span className="infrastructure-icon">▤</span><div><p className="infrastructure-eyebrow">INFRASTRUCTURE MONITORING</p><h2>{grafanaDashboardUrl ? 'Dashboard link set; collection unverified' : 'Monitoring is not configured'}</h2><p>OpsPulse exposes real API process CPU time, memory, uptime, request counts, and response times at its authenticated Prometheus metrics endpoint. Grafana Cloud receives those metrics only after a collector is deployed and configured. Host disk, network, and total host CPU metrics require a host exporter.</p><small>{grafanaDashboardUrl ? 'Dashboard link configured. OpsPulse cannot verify collector health or metric freshness here; check the dashboard and Alloy worker.' : 'Set VITE_INFRASTRUCTURE_GRAFANA_URL to a Grafana dashboard URL after configuring a metrics source. No Grafana instance or metrics are bundled with the deployed app.'}</small></div></div>
+        {grafanaDashboardUrl && <a className="primary-button infrastructure-link" href={grafanaDashboardUrl} target="_blank" rel="noopener noreferrer">Open Grafana dashboard <span aria-hidden="true">↗</span></a>}
       </section>
 
       <div className={`dashboard-grid dashboard-grid--single${page === 'services' || page === 'incidents' ? '' : ' page-hidden'}`}>
@@ -245,7 +256,7 @@ function App() {
           <article className="panel guide-step"><span>02</span><h3>Check availability</h3><p>Active services are checked on their schedule. Admins can also select <strong>Check now</strong>. A successful 2xx response is UP; other responses or connection failures are DOWN.</p><a href="#services">View service status <span>→</span></a></article>
           <article className="panel guide-step"><span>03</span><h3>Review incidents</h3><p>OpsPulse opens an incident when a service goes DOWN and resolves it after a successful check. Admins can acknowledge open incidents; Viewers can read them.</p><a href="#incidents">Open incidents <span>→</span></a></article>
           <article className="panel guide-step"><span>04</span><h3>Inspect check history</h3><p>On the service page, choose <strong>History</strong> beside an endpoint to see status, HTTP code, response time, timestamp, and error details.</p><a href="#history">Open history <span>→</span></a></article>
-          <article className="panel guide-step"><span>05</span><h3>View host monitoring</h3><p>Infrastructure monitoring reports the machine running the backend. It is separate from URL availability. Use the Infrastructure page to open the Grafana dashboard.</p><a href="#infrastructure">Open infrastructure <span>→</span></a></article>
+          <article className="panel guide-step"><span>05</span><h3>View infrastructure metrics</h3><p>Infrastructure monitoring reports real API process metrics. Host-wide CPU, memory, disk, and network metrics appear only when an OS exporter is installed and scraped. Use the Infrastructure page to open the configured Grafana dashboard.</p><a href="#infrastructure">Open infrastructure <span>→</span></a></article>
         </div>
         <p className="guide-role-note">Viewers can browse monitoring data and add services. Admins can also edit/delete services, run manual checks, and acknowledge incidents.</p>
       </section>

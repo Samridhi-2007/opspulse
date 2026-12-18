@@ -5,6 +5,7 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const csrf = require('./src/middleware/csrf');
 const { requireAuth } = require('./src/middleware/auth');
+const { observeRequest, metricsEndpoint } = require('./src/middleware/metrics');
 const connectDB = require('./src/config/db');
 const serviceRoutes = require('./src/routes/serviceRoutes');
 const incidentRoutes = require('./src/routes/incidentRoutes');
@@ -22,6 +23,8 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173').spli
 app.use(cors({ origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)), credentials: true }));
 app.use(express.json({ limit: '32kb' }));
 app.use(cookieParser());
+app.get('/metrics', metricsEndpoint);
+app.use(observeRequest);
 app.use(csrf);
 app.use('/api/auth', authRoutes);
 app.use('/api/services', requireAuth, serviceRoutes);

@@ -60,7 +60,7 @@ Avoid putting real passwords or secrets into shell history. After creating the A
 
 ## API reference
 
-All application endpoints use the `/api` prefix. Except `GET /health` and `GET /auth/csrf`, endpoints require an authenticated session. All state-changing requests require CSRF validation. Admin-only endpoints are marked below.
+Application endpoints use the `/api` prefix. Except `GET /health` and `GET /auth/csrf`, application API endpoints require an authenticated session. `GET /metrics` is outside `/api`; it requires the configured bearer token in every environment. All state-changing requests require CSRF validation. Admin-only endpoints are marked below.
 
 | Method and path | Access | Purpose |
 | --- | --- | --- |
@@ -71,6 +71,7 @@ All application endpoints use the `/api` prefix. Except `GET /health` and `GET /
 | `GET /auth/me` | Signed in | Returns the current user's ID, email, and role. |
 | `POST /auth/logout` | Signed in | Invalidates the user's JWT sessions and clears the cookie. |
 | `GET /health` | Public | Basic API process health response; contains no infrastructure metrics. |
+| `GET /metrics` | Bearer token | Prometheus exposition for process and HTTP request metrics. Returns 503 until a metrics token is configured. |
 | `GET /dashboard` | Signed in | Service summary, availability metrics, recent checks, incidents. |
 | `GET /services`, `GET /services/:id` | Signed in | Read service information. |
 | `GET /services/:id/checks?limit=50` | Signed in | Read a service's check history (maximum 200). |
@@ -81,19 +82,24 @@ All application endpoints use the `/api` prefix. Except `GET /health` and `GET /
 | `GET /incidents?status=OPEN` | Signed in | Read incidents; optional status is `OPEN`, `ACKNOWLEDGED`, or `RESOLVED`. |
 | `PATCH /incidents/:id/acknowledge` | Admin | Acknowledge an open incident. |
 
-Login allows 10 attempts per IP per 15 minutes; registration allows 5 attempts per IP per hour. Authentication errors do not disclose whether an email exists. Prometheus, Grafana, and exporter endpoints are separate from this API and are not proxied by it.
+Login allows 10 attempts per IP per 15 minutes; registration allows 5 attempts per IP per hour. Authentication errors do not disclose whether an email exists. Prometheus, Grafana, and exporter endpoints are separate from the application API and are not proxied through the Vercel frontend.
 
 ## Infrastructure monitoring
 
-Metrics travel from the backend host's exporter to Prometheus at a 15-second scrape interval, are retained locally for 15 days, and are queried by Grafana. The provisioned dashboards use actual Prometheus time series; they do not contain sample or static metrics.
+The repository includes a local Prometheus/Grafana stack and a production Grafana Cloud path. These are separate deployments: Vercel and Render do not run the local Docker Compose stack. The dashboards query actual Prometheus series and show no sample or static values.
+
+The API exposes `GET /metrics` in Prometheus text format. It records actual Node.js process CPU time, resident/heap memory, process uptime, completed HTTP request totals, and response-time histograms. The CPU series is process CPU time (cores used), not total machine CPU percentage. The endpoint returns `503` unless `PROMETHEUS_METRICS_TOKEN` is configured and returns `401` unless the caller supplies that token as a bearer credential. Never put this token or Grafana Cloud credentials in a `VITE_` variable.
+
+The existing OS dashboards report machine-wide CPU, memory, disk, uptime, and network metrics only when Windows Exporter or Node Exporter is running on that host and being scraped. Render does not expose its host exporter to this app, so the production Grafana Cloud dashboard covers the OpsPulse Node process and HTTP requests only. It does not claim to report Render host disk/network or total-host CPU.
 
 - **Windows:** Windows Exporter is installed on the host as a Windows service and exposes only the CPU, memory, logical disk, network, and system collectors. Prometheus uses `host.docker.internal:9182` from Docker Desktop. Its Windows Firewall access must remain restricted to the local Docker Desktop path; do not add a broad inbound rule.
 - **Linux:** Compose starts Node Exporter with read-only host mounts for `/proc`, `/sys`, and `/`, and the host PID namespace. Prometheus scrapes it over the private Compose network.
+- **Backend process:** Prometheus scrapes `http://host.docker.internal:5000/metrics` in local Compose using a bearer token. Set `PROMETHEUS_METRICS_TOKEN` in `backend/.env` and write the same value without a trailing newline to `monitoring/.metrics-token`; that file is gitignored and mounted read-only inside Prometheus. The endpoint excludes its own scrape from request totals.
 - Prometheus (`9090`), Grafana (`3000`), and the optional host-mapped Node Exporter (`9100`) bind to `127.0.0.1` by default. Grafana anonymous access and self-registration are disabled; set its initial admin password in the local monitoring env file. Do not change bind addresses to public interfaces without an access-control and TLS plan.
 
 ### Start the Windows monitoring stack
 
-1. Copy `monitoring/.env.windows.example` to `monitoring/.env.monitoring` and replace the Grafana password with a long random value.
+1. Copy `monitoring/.env.windows.example` to `monitoring/.env.monitoring` and replace the Grafana password and metrics token with long random values. Set the same metrics token in `backend/.env`, then write it without a trailing newline to `monitoring/.metrics-token` (PowerShell: `$token = Read-Host 'Metrics token'; Set-Content -NoNewline -Path .\.metrics-token -Value $token`).
 2. Install the pinned Windows Exporter MSI (v0.32.2) from the [official releases](https://github.com/prometheus-community/windows_exporter/releases). Use `monitoring/windows-exporter.yml` as its config file, do not install the installer's broad firewall exception, and keep Windows Firewall enabled. Confirm the exporter is only reachable on the machine and from the local Docker Desktop path.
    From an elevated PowerShell prompt in the directory containing the MSI, pass its full config path:
 
@@ -107,24 +113,66 @@ Metrics travel from the backend host's exporter to Prometheus at a 15-second scr
 
 ### Start the Linux monitoring stack
 
-1. Copy `monitoring/.env.linux.example` to `monitoring/.env.monitoring` and set a long random Grafana admin password.
+1. Copy `monitoring/.env.linux.example` to `monitoring/.env.monitoring`, set a long random Grafana admin password and metrics token, and set the same metrics token in `backend/.env` and `monitoring/.metrics-token`.
 2. From `monitoring`, run `docker compose --profile linux --env-file .env.monitoring up -d`.
 3. Open Grafana and select **OpsPulse / OpsPulse Infrastructure — Linux host**. Check `http://localhost:9090/targets`; `linux-host` should be `UP`.
 4. Stop the stack with `docker compose --profile linux --env-file .env.monitoring down`.
 
-The Windows and Linux targets/dashboard files are intentionally separate. For Linux, set the frontend host label/exporter and dashboard URL in `frontend/.env` to describe that deployment. For Windows, the label should name the Windows machine that runs the API. Installing an exporter or starting the stack is local infrastructure work; this repository does not deploy or publish these services.
+The Windows and Linux host targets/dashboard files are intentionally separate. Set the local `VITE_INFRASTRUCTURE_GRAFANA_URL` to the dashboard for the active local host profile. The `opspulse-backend.json` dashboard contains API process metrics and is provisioned locally with the host dashboards.
+
+### Optional: Grafana Cloud Monitoring Setup
+
+Grafana Cloud monitoring is optional. You can run the core OpsPulse application without it. Each developer who wants Cloud metrics needs their own Grafana Cloud account and Prometheus remote-write credentials; these are separate from GitHub repository access.
+
+From the `monitoring` directory:
+
+1. Copy `.env.monitoring.example` to `.env.monitoring` (`Copy-Item .env.monitoring.example .env.monitoring` in PowerShell). Replace the placeholders with your Cloud URL, username, API key, and the deployed OpsPulse backend hostname. Keep the file private.
+2. Generate a random metrics token and set the same value as `PROMETHEUS_METRICS_TOKEN` on the OpsPulse backend and in `.env.monitoring`. The `GRAFANA_ADMIN_PASSWORD` placeholder is needed for Compose to read the local Grafana service definition; Alloy does not use it. Replace it before starting local Grafana.
+3. Start Alloy:
+
+   ```sh
+   docker compose --env-file .env.monitoring --profile cloud up -d alloy
+   ```
+
+Alloy scrapes the deployed backend's protected `/metrics` endpoint and forwards the metrics to Grafana Cloud. This local collector runs in Docker on your computer: the computer and container must remain running for collection to continue. Stop it with `docker compose --env-file .env.monitoring --profile cloud stop alloy`.
+
+### Production Grafana Cloud setup
+
+The deployed application does not include Grafana, Prometheus, or an OS exporter. To send real Render API metrics to Grafana Cloud:
+
+1. Create a Grafana Cloud stack with a Prometheus metrics instance. In the Cloud Portal, open the Prometheus instance details and note its remote-write URL and username. Create a Cloud Access Policy token with metrics write permission. Grafana documents the [Prometheus remote-write endpoint and credentials](https://grafana.com/docs/grafana-cloud/send-data/metrics/metrics-prometheus/) and [Alloy remote-write configuration](https://grafana.com/docs/grafana-cloud/send-data/alloy/reference/components/prometheus/prometheus.remote_write/).
+2. Set `PROMETHEUS_METRICS_TOKEN` in the Render **API web service** environment to a new, long random secret. Keep it private. The endpoint is enabled only when this variable exists.
+3. Deploy a separate always-on **background worker** for Grafana Alloy from this repository. Use Docker with repository root as the build context and `monitoring/Dockerfile.alloy` as the Dockerfile. This collector must be able to make outbound HTTPS requests and reach the public Render API. It does not need an inbound public port.
+4. Set these variables on the Alloy worker only:
+
+   | Variable | Value |
+   | --- | --- |
+   | `OPSPULSE_METRICS_HOST` | `opspulse-9sm4.onrender.com` (hostname only) |
+   | `OPSPULSE_METRICS_SCHEME` | `https` |
+   | `PROMETHEUS_METRICS_TOKEN` | Same secret configured on the Render API |
+   | `GRAFANA_CLOUD_PROMETHEUS_URL` | Cloud Prometheus remote-write URL (`https://…/api/prom/push`) |
+   | `GRAFANA_CLOUD_PROMETHEUS_USERNAME` | Cloud Prometheus instance username/ID |
+   | `GRAFANA_CLOUD_API_KEY` | Cloud Access Policy token with metrics write permission |
+
+   The Alloy configuration scrapes `/metrics` every 15 seconds and remote-writes the series to Grafana Cloud. Credentials stay on the server-side services; do not set them in Vercel.
+5. Import `monitoring/grafana/opspulse-backend-cloud.json` into the Grafana Cloud stack and select its Prometheus data source when prompted. The file `monitoring/grafana/dashboards/opspulse-backend.json` remains provisioned for the local Grafana stack.
+6. Set Vercel's `VITE_INFRASTRUCTURE_GRAFANA_URL` to the URL of the imported Grafana Cloud dashboard, and redeploy the frontend. The Infrastructure page shows “Monitoring is not configured” and hides the link if this variable is unset or still points to localhost in a production build.
+7. Verify `/metrics` returns `401` without the bearer token and `200` with it, check Alloy logs for successful scrapes/remote writes, and confirm `opspulse_process_uptime_seconds` returns data in Grafana Explore. A configured link alone does not mean the collector or datasource is healthy.
+
+For a local Alloy-to-Cloud experiment, the optional Compose `cloud` profile reads the same environment variables. Do not use that profile as a durable production collector from a personal computer.
 
 ## Ports and environment variables
 
 | Component | Local port | Environment/config |
 | --- | ---: | --- |
-| React/Vite | 5173 | `VITE_API_BASE_URL`, `VITE_INFRASTRUCTURE_GRAFANA_URL`, `VITE_INFRASTRUCTURE_HOST_LABEL`, `VITE_INFRASTRUCTURE_EXPORTER` |
-| OpsPulse API | 5000 | `PORT`, `MONGODB_URI`, `JWT_SECRET`, `ADMIN_BOOTSTRAP_SECRET`, `CORS_ORIGIN`, `NODE_ENV` |
+| React/Vite | 5173 | `VITE_API_BASE_URL`, `VITE_INFRASTRUCTURE_GRAFANA_URL` |
+| OpsPulse API | 5000 | `PORT`, `MONGODB_URI`, `JWT_SECRET`, `ADMIN_BOOTSTRAP_SECRET`, `CORS_ORIGIN`, `NODE_ENV`, `PROMETHEUS_METRICS_TOKEN` |
 | MongoDB | 27017 | Local MongoDB default; set `MONGODB_URI` to your own database. |
 | Prometheus | 9090 | `PROMETHEUS_BIND`, `PROMETHEUS_PORT`, `PROMETHEUS_CONFIG` |
 | Grafana | 3000 | `GRAFANA_BIND`, `GRAFANA_PORT`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_ROOT_URL` |
 | Windows Exporter | 9182 | `monitoring/windows-exporter.yml`; native Windows service. |
 | Node Exporter | 9100 | `NODE_EXPORTER_PORT`; Linux Compose profile only. |
+| Grafana Alloy | — | `GRAFANA_CLOUD_PROMETHEUS_URL`, `GRAFANA_CLOUD_PROMETHEUS_USERNAME`, `GRAFANA_CLOUD_API_KEY`, `PROMETHEUS_METRICS_TOKEN`, `OPSPULSE_METRICS_HOST`, `OPSPULSE_METRICS_SCHEME`; cloud Compose profile or production background worker. |
 
 See [architecture documentation](docs/architecture.md) for the component and data-flow diagrams.
 

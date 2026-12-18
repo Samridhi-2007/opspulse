@@ -1,0 +1,185 @@
+{
+  "id": null,
+  "uid": "opspulse-backend-app",
+  "title": "OpsPulse Backend Application",
+  "tags": [
+    "opspulse",
+    "application",
+    "production"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API process CPU (cores used)",
+      "description": "Actual user and system CPU time consumed by the Node.js API process. This is process usage, not total host CPU utilization.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cores"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "rate(opspulse_process_cpu_user_seconds_total[5m]) + rate(opspulse_process_cpu_system_seconds_total[5m])",
+          "legendFormat": "API process",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "API process memory",
+      "description": "Resident set size and JavaScript heap usage reported by the Node.js process.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "opspulse_process_resident_memory_bytes",
+          "legendFormat": "Resident memory",
+          "refId": "A"
+        },
+        {
+          "expr": "opspulse_process_heap_used_bytes",
+          "legendFormat": "JavaScript heap",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "API process uptime",
+      "description": "Time since this OpsPulse API process started.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "opspulse_process_uptime_seconds",
+          "legendFormat": "API process",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "HTTP request rate",
+      "description": "Completed API requests per second, by route, method, and status code.",
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 8,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum by (method, route, status) (rate(opspulse_http_requests_total[5m]))",
+          "legendFormat": "{{method}} {{route}} {{status}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "HTTP response time (p95)",
+      "description": "95th percentile response time from the application request duration histogram.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(opspulse_http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{route}} p95",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "__inputs": [
+    {
+      "pluginName": "Prometheus",
+      "type": "datasource",
+      "label": "Prometheus",
+      "description": "Grafana Cloud Prometheus metrics data source",
+      "name": "DS_PROMETHEUS",
+      "pluginId": "prometheus"
+    }
+  ]
+}

@@ -12,3 +12,11 @@ scrape_configs:
       - targets: [node-exporter:9100]
         labels:
           host_role: opspulse_backend_host
+
+  - job_name: opspulse-backend
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/opspulse-metrics-token
+    static_configs:
+      - targets: [host.docker.internal:5000]

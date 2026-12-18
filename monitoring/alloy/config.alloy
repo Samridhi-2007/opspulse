@@ -1,0 +1,21 @@
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_PROMETHEUS_URL")
+
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USERNAME")
+      password = sys.env("GRAFANA_CLOUD_API_KEY")
+    }
+  }
+}
+
+prometheus.scrape "opspulse_backend" {
+  targets = [{
+    __address__ = sys.env("OPSPULSE_METRICS_HOST"),
+  }]
+  scheme = sys.env("OPSPULSE_METRICS_SCHEME")
+  metrics_path = "/metrics"
+  scrape_interval = "15s"
+  bearer_token = sys.env("PROMETHEUS_METRICS_TOKEN")
+  forward_to = [prometheus.remote_write.grafana_cloud.receiver]
+}

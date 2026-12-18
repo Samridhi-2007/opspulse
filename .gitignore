@@ -4,7 +4,9 @@
 !**/.env.example
 !monitoring/.env.windows.example
 !monitoring/.env.linux.example
+!monitoring/.env.monitoring.example
 monitoring/.env.monitoring
+monitoring/.metrics-token
 monitoring/.runtime/
 **/dist/
 backend/.mongodb-binaries/

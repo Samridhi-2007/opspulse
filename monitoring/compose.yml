@@ -11,6 +11,7 @@ services:
     ports:
       - "${PROMETHEUS_BIND:-127.0.0.1}:${PROMETHEUS_PORT:-9090}:9090"
     volumes:
+      - "./.metrics-token:/run/secrets/opspulse-metrics-token:ro"
       - "./prometheus/${PROMETHEUS_CONFIG:-windows.yml}:/etc/prometheus/prometheus.yml:ro"
       - prometheus-data:/prometheus
     networks: [monitoring]
@@ -49,6 +50,25 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /:/rootfs:ro,rslave
+    networks: [monitoring]
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    restart: unless-stopped
+    profiles: [cloud]
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - /etc/alloy/config.alloy
+    environment:
+      GRAFANA_CLOUD_PROMETHEUS_URL: ${GRAFANA_CLOUD_PROMETHEUS_URL:-}
+      GRAFANA_CLOUD_PROMETHEUS_USERNAME: ${GRAFANA_CLOUD_PROMETHEUS_USERNAME:-}
+      GRAFANA_CLOUD_API_KEY: ${GRAFANA_CLOUD_API_KEY:-}
+      PROMETHEUS_METRICS_TOKEN: ${PROMETHEUS_METRICS_TOKEN:-}
+      OPSPULSE_METRICS_HOST: ${OPSPULSE_METRICS_HOST:-}
+      OPSPULSE_METRICS_SCHEME: ${OPSPULSE_METRICS_SCHEME:-https}
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
     networks: [monitoring]
 
 networks:
